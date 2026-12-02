@@ -1,17 +1,17 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { App } from 'firebase-admin/app';
-import { Auth, DecodedIdToken, UserRecord } from 'firebase-admin/auth';
+import { getAuth, Auth, DecodedIdToken, UserRecord } from 'firebase-admin/auth';
 
-export interface FirebaseApp {
-  auth(): Auth;
-}
 
 @Injectable()
 export class FirebaseService {
-  constructor(@Inject('FIREBASE_APP') private readonly firebaseApp: FirebaseApp) {}
+  constructor(
+    @Inject('FIREBASE_APP')
+    private readonly firebaseApp: App
+  ) { }
 
   get auth(): Auth {
-    return this.firebaseApp.auth();
+    return getAuth(this.firebaseApp);
   }
 
   async verifyIdToken(idToken: string): Promise<DecodedIdToken> {
