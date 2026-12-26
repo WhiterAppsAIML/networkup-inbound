@@ -4,11 +4,25 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { CorrelationIdMiddleware } from './common/correlation-id.middleware';
 import { PinoLogger } from './common/logger';
+import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
   const logger = new PinoLogger('Bootstrap');
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(logger);
+
+  const configService = app.get(ConfigService);
+
+  // Enable CORS for configured frontend origins
+  app.enableCors({
+    origin: configService
+      .getOrThrow<string>('CORS_ORIGINS')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
