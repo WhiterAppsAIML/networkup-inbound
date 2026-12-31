@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, UseGuards, Patch } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AutomationService, CreateAutomationDto, UpdateAutomationDto } from './automation.service';
 import { FirebaseAuthGuard } from '../auth/firebase-auth.guard';
@@ -6,7 +6,7 @@ import { FirebaseAuthGuard } from '../auth/firebase-auth.guard';
 @ApiTags('Automations')
 @ApiBearerAuth()
 @UseGuards(FirebaseAuthGuard)
-@Controller('automations')
+@Controller({ path: 'automations', version: '1' })
 export class AutomationController {
   constructor(private readonly service: AutomationService) {}
 
@@ -56,5 +56,17 @@ export class AutomationController {
   @ApiOperation({ summary: 'Delete automation' })
   remove(@Param('id') id: string) {
     return this.service.remove(id);
+  }
+
+  @Get('analytics')
+  @ApiOperation({ summary: 'Get automation analytics' })
+  getAnalytics() {
+    return this.service.getAnalytics();
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Update automation status (ACTIVE/PAUSED/DRAFT)' })
+  updateStatus(@Param('id') id: string, @Body() dto: { status: 'ACTIVE' | 'PAUSED' | 'DRAFT' }) {
+    return this.service.updateStatus(id, dto.status);
   }
 }

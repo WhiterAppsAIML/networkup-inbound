@@ -21,6 +21,24 @@ export interface UpdateAutomationDto {
   status?: 'DRAFT' | 'ACTIVE' | 'PAUSED';
 }
 
+export interface UpdateStatusDto {
+  status: 'DRAFT' | 'ACTIVE' | 'PAUSED';
+}
+
+export interface AutomationAnalytics {
+  totalAutomations: number;
+  activeAutomations: number;
+  pausedAutomations: number;
+  draftAutomations: number;
+  totalLeads: number;
+  leadsByState: Record<string, number>;
+  connectionsSent: number;
+  messagesSent: number;
+  repliesReceived: number;
+  connectionRate: number;
+  replyRate: number;
+}
+
 @Injectable()
 export class AutomationService {
   constructor(private readonly prisma: PrismaService) {}
@@ -152,5 +170,67 @@ export class AutomationService {
   async remove(id: string) {
     await this.findOne(id);
     return this.prisma.automation.delete({ where: { id } });
+  }
+
+  async getAnalytics(): Promise<AutomationAnalytics> {
+    const [
+      totalAutomations,
+      activeAutomations,
+      pausedAutomations,
+      draftAutomations,
+      totalLeads,
+      leadsByState,
+      connectionsSent,
+      messagesSent,
+      repliesReceived,
+    ] = await Promise.all([
+      this.prisma.automation.count(),
+      this.prisma.automation.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.automation.count({ where: { status: 'PAUSED' } }),
+      this.prisma.automation.count({ where: { status: 'DRAFT' } }),
+      this.prisma.lead.count(),
+      this.prisma.lead.groupBy({ by: ['state'], _count: { state: true } }),
+      this.prisma.leadEvent.count({ where: { eventType: 'CONNECTION_SENT' } }),
+      this.prisma.leadEvent.count({ where: { eventType: 'MESSAGE_SENT' } }),
+      this.prisma.leadEvent.count({ where: { eventType: 'REPLY_DETECTED' } }),
+    ]);
+
+    const leadsByStateObj: Record<string, number> = {};
+    for (const item of leadsByState) {
+      leadsByStateObj[item.state] = item._count.state;
+    }
+
+    const connectionRate = totalLeads > 0 ? (connectionsSent / totalLeads) * 100 : 0;
+    const replyRate = messagesSent > 0 ? (repliesReceived / messagesSent) * 100 : 0;
+
+    return {
+      totalAutomations,
+      activeAutomations,
+      pausedAutomations,
+      draftAutomations,
+      totalLeads,
+      leadsByState: leadsByStateObj,
+      connectionsSent,
+      messagesSent,
+      repliesReceived,
+      connectionRate: Math.round(connectionRate * 100) / 100,
+      replyRate: Math.round(replyRate * 100) / 100,
+    };
+  }
+
+  async updateStatus(id: string, status: 'DRAFT' | 'ACTIVE' | 'PAUSED') {
+    await this.findOne(id);
+
+    if (status === 'ACTIVE') {
+      return this.activate(id);
+    }
+    if (status === 'PAUSED') {
+      return this.pause(id);
+    }
+    // For DRAFT status
+    return this.prisma.automation.update({
+      where: { id },
+      data: { status: 'DRAFT' },
+    });
   }
 }
